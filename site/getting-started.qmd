@@ -3,7 +3,7 @@ title: "Getting started"
 subtitle: "Install the package, solve a robust portfolio, and backtest it"
 ---
 
-The `drrp` package solves distributionally robust risk parity portfolios with the
+The [`drrp`](https://github.com/gcosta151/distributionally-robust-risk-parity) package solves distributionally robust risk parity portfolios with the
 [min–min conic program](reformulation.qmd), alongside Python ports of the original SCP–PGA
 and PGDA algorithms, and runs walk-forward backtests for any allocation method.
 

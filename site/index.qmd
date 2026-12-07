@@ -3,7 +3,7 @@ title: "Data-Driven Distributionally Robust Risk Parity"
 subtitle: "A Python implementation and an exact convex reformulation"
 ---
 
-This site presents an update to our paper *Data-driven distributionally robust risk parity portfolio optimization* [@costa2022drrp] and introduces the accompanying open-source Python package `drrp`.
+This site presents an update to our paper *Data-driven distributionally robust risk parity portfolio optimization* [@costa2022drrp] and introduces the accompanying open-source Python package [`drrp`](https://github.com/gcosta151/distributionally-robust-risk-parity).
 
 In our original paper, we proposed a distributionally robust formulation of the traditional risk parity portfolio optimization problem. Distributional robustness is introduced by targeting the discrete probabilities attached to each observation used during parameter estimation. Instead of assuming that all observations are equally likely, we consider an ambiguity set that provides us with the flexibility to find the most adversarial probability distribution based on the investor's desired degree of robustness. This allows us to derive robust estimates to parametrize the distribution of asset returns without having to impose any particular structure on the data. Our approach is financially meaningful and attempts to attain full risk diversification with respect to the worst-case instance of the portfolio risk measure. The resulting distributionally robust optimization problem is a constrained convex–concave minimax problem. 
 
@@ -13,10 +13,10 @@ In this update, we introduce two new items:
 
 1. **An exact convex reformulation of the original minimax problem.** Dualizing the inner maximization turns the minimax
    problem into a single min–min convex program. The min–min problem can be efficiently solved using a standard conic solver such as Clarabel. The min–min formulation is implemented for the same five statistical distances used in the original paper: Kullback–Leibler (KL), symmetric KL, Jensen–Shannon, Hellinger, and total variation. In practice, the min–min problem is approximately five times faster than the algorithm proposed in the original paper.
-2. **An open-source Python package.** The package `drrp` includes a Python re-implementation of the original Julia code used in the paper. Furthermore, `drrp` also includes the min–min version of the problem for all five statistical distances. The package also includes a backtester that runs numerical experiments for any allocation method. Currently, the package uses Clarabel as the conic solver. 
+2. **An open-source Python package.** The package [`drrp`](https://github.com/gcosta151/distributionally-robust-risk-parity) includes a Python re-implementation of the original Julia code used in the paper. Furthermore, [`drrp`](https://github.com/gcosta151/distributionally-robust-risk-parity) also includes the min–min version of the problem for all five statistical distances. The package also includes a backtester that runs numerical experiments for any allocation method. Currently, the package uses Clarabel as the conic solver. 
 
 ## On this site
-- [Getting started](getting-started.qmd): How to use the `drrp` package, including installation, solving the DRRP problem, and running a backtest.
+- [Getting started](getting-started.qmd): How to use the [`drrp`](https://github.com/gcosta151/distributionally-robust-risk-parity) package, including installation, solving the DRRP problem, and running a backtest.
 - [The min–min reformulation](reformulation.qmd): Presents the mathematical reformulation of the original minimax problem into a single min–min problem. Convex reformulations are provided for all five statistical distances.
 - [Numerical experiments](numerical-experiments.qmd): New batch of numerical experiments, including a backtest on 26 years of data, as well as accuracy and speed comparisons of the min–min reformulation with the original algorithms. 
 

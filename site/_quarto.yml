@@ -18,6 +18,10 @@ website:
         text: The min–min reformulation
       - href: numerical-experiments.qmd
         text: Numerical experiments
+    right:
+      - icon: github
+        href: https://github.com/gcosta151/distributionally-robust-risk-parity
+        aria-label: GitHub repository
   page-footer:
     center: "Giorgio Costa · Costa & Kwon (2022), *Optimization Methods & Software*, doi:10.1080/10556788.2021.2022143"
 
