@@ -1,0 +1,211 @@
+---
+title: "Getting started"
+subtitle: "Install the package, solve a robust portfolio, and backtest it"
+---
+
+The `drrp` package solves distributionally robust risk parity portfolios with the
+[min–min conic program](reformulation.qmd), alongside Python ports of the original SCP–PGA
+and PGDA algorithms, and runs walk-forward backtests for any allocation method.
+
+## Installation
+
+The package needs Python 3.12 or later. Clone the repository and install it in a virtual
+environment:
+
+```bash
+git clone https://github.com/gcosta151/distributionally-robust-risk-parity.git
+cd distributionally-robust-risk-parity
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"          # the package plus pytest and ruff; use -e . for the package only
+pytest -m "not data"             # unit tests; the data tests run once the data cache exists
+```
+
+The solvers are [CVXPY](https://www.cvxpy.org) with [Clarabel](https://clarabel.org); all
+dependencies are installed by `pip`.
+
+## Data
+
+`load_industry_returns` downloads the Kenneth French industry portfolios (daily returns,
+compounded to weeks) and the weekly risk-free rate, and caches them under `data/`. Later
+calls read the cache; set the `DRRP_DATA_DIR` environment variable to keep it elsewhere.
+
+```python
+from drrp.data.loader import load_industry_returns
+
+data = load_industry_returns(30, "weekly", "value")    # 30 value-weighted industries
+excess = data.returns.sub(data.risk_free, axis=0)        # weekly excess returns
+```
+
+## Solve one DRRP portfolio
+
+An `AllocationProblem` holds a window of scenario returns (a `T x n` DataFrame). Every
+allocation method in the package takes one and returns a `Solution`.
+
+```python
+from drrp import DivergenceType
+from drrp.algorithms.dual import DualDRRP
+from drrp.optimizers.base import AllocationProblem
+
+window = excess.loc[:"2025-12-31"].iloc[-104:]           # last two years of weekly returns
+
+model = DualDRRP(divergence=DivergenceType.HELLINGER, omega=0.3)   # robustness 0.3
+solution = model.solve(AllocationProblem(window))
+
+solution.weights.sort_values(ascending=False).head().round(4)
+```
+
+```
+Food     0.1013
+Beer     0.0885
+Smoke    0.0711
+Hshld    0.0569
+Whlsl    0.0491
+```
+
+The weights are long-only and sum to one (the base class checks this for every method).
+`solution.solve_time` is about 0.02 seconds here, and `solution.info` holds diagnostics,
+including the worst-case scenario probabilities $p^*$.
+
+## Check equal risk under the worst case
+
+The robust portfolio is the risk parity portfolio of the worst-case covariance
+$\Sigma(p^*)$, so each of the 30 assets contributes exactly 1/30 of the risk under it:
+
+```python
+from drrp.core.estimation import weighted_covariance
+from drrp.core.risk import risk_contributions
+
+p_star = solution.info["p"]
+sigma_worst = weighted_covariance(window, p_star)
+rc = risk_contributions(solution.weights, sigma_worst)
+(rc / rc.sum()).agg(["min", "max"])
+```
+
+```
+min    0.033333
+max    0.033333
+```
+
+## Choosing the ambiguity set and the algorithm
+
+| Argument | Values |
+|---|---|
+| `divergence` | a member of `DivergenceType`: `KL`, `SYMMETRIC_KL`, `JENSEN_SHANNON`, `HELLINGER` (squared Hellinger) or `TOTAL_VARIATION` |
+| `omega` | degree of robustness in $[0, 1]$; the radius is $d=\omega^2B(T)$ ($\omega B(T)$ for TV), where $B(T)$ is the largest distance a distribution can have from the uniform one |
+| `compute_gap=True` | also report the saddle-point gap, an optimality certificate (one extra solve) |
+
+`DivergenceType` members are strings, so the short names `"KL"`, `"SKL"`, `"JS"`, `"H"` and
+`"TV"` work as well (`DivergenceType.HELLINGER == "H"`). Typing `DivergenceType.` in an
+editor lists the options, and an unknown name raises an error that lists them.
+
+The ported algorithms of the original paper use the same interface, so they can be swapped
+in for comparison. Their `preset` selects the original settings:
+
+```python
+from drrp import Preset
+from drrp.algorithms.pgda import PGDA
+from drrp.algorithms.scp_pga import SCPPGA
+
+SCPPGA(DivergenceType.HELLINGER, 0.3, preset=Preset.JULIA)   # settings of the original code
+PGDA(DivergenceType.HELLINGER, 0.3, preset=Preset.PAPER)     # settings reported in the paper
+```
+
+## Run a walk-forward backtest
+
+The backtester re-estimates every allocation on a rolling window (104 weeks by default),
+rebalances in the first week of January and July, and lets the weights drift between
+rebalances.
+
+```python
+from drrp.backtest.engine import Backtester, BacktestConfig
+from drrp.comparison import ModelComparison
+from drrp.optimizers.risk_parity import NominalRiskParity
+
+bt = Backtester(data.returns, data.risk_free, BacktestConfig(start="2000-01-01"),
+                metadata=data.metadata)
+results = bt.run_many([
+    NominalRiskParity(),
+    DualDRRP(DivergenceType.HELLINGER, 0.3),
+    DualDRRP(DivergenceType.JENSEN_SHANNON, 0.3),
+])
+
+cmp = ModelComparison.from_results(results)
+cmp.summary_table(metrics=["Ann. excess return, geom. (%)", "Ann. volatility (%)", "Sharpe ratio"])
+```
+
+```
+                               NominalRP  Dual_H_0.30  Dual_JS_0.30
+Ann. excess return, geom. (%)      7.514        7.635         7.625
+Ann. volatility (%)               17.110       17.323        17.324
+Sharpe ratio                       0.510        0.513         0.512
+```
+
+`ModelComparison` also gives sub-period tables, differences against a benchmark, and
+figures, for example `cmp.plot_relative_wealth("NominalRP", path="relative_wealth.png")`.
+Pass `save_to="results/my_run"` to `run_many` to save each model's analytics, and load them
+later with `ModelComparison.from_directory("results/my_run")`.
+
+## Run a study
+
+For larger comparisons, a study file lists the models declaratively, and
+`run_study.py` caches every model's results: a rerun loads finished models instead of
+recomputing them, and refuses to reuse a cached result if any setting changed.
+
+```python
+# studies/my_study.py
+from drrp import DivergenceType
+from drrp.runner import BacktestSpec, DataSpec, ModelSpec
+
+STUDY = {
+    "study": "my_study",
+    "data": DataSpec(n_industries=30, frequency="weekly", weighting="value"),
+    "backtest": BacktestSpec(start="2000-01-01", lookback=104),
+    "models": [
+        ModelSpec("nominal_rp"),
+        *[ModelSpec("dual", divergence=d, omega=0.3) for d in DivergenceType],   # all five
+    ],
+}
+```
+
+```bash
+python run_study.py studies/my_study.py             # compute or load, then report
+python run_study.py studies/my_study.py --dry-run   # show what would run
+python run_study.py studies/my_study.py --rerun     # recompute everything
+```
+
+## Add your own method
+
+Any allocation rule can be backtested. Wrap a function, or subclass `Optimizer` and
+implement `_solve`, which returns the weights and a dictionary of diagnostics:
+
+```python
+import cvxpy as cp
+import numpy as np
+import pandas as pd
+from drrp.optimizers.base import FunctionOptimizer, Optimizer
+
+
+def inverse_variance(problem: AllocationProblem) -> pd.Series:
+    w = 1.0 / problem.returns.var()
+    return w / w.sum()
+
+
+class MinVariance(Optimizer):
+    def __init__(self):
+        super().__init__("MinVariance")
+
+    def _solve(self, problem):
+        sigma = problem.returns.cov().to_numpy()
+        x = cp.Variable(problem.n_assets, nonneg=True)
+        cp.Problem(cp.Minimize(cp.quad_form(x, cp.psd_wrap(sigma))), [cp.sum(x) == 1]).solve()
+        w = np.clip(x.value, 0.0, None)              # remove solver round-off
+        return pd.Series(w / w.sum(), index=problem.assets), {}
+
+
+results = bt.run_many([FunctionOptimizer("InverseVariance", inverse_variance), MinVariance()])
+```
+
+The base class validates every output (labels, finite values, long-only, weights summing to
+one within $10^{-8}$) and raises an error instead of silently backtesting an invalid
+portfolio; this is why `MinVariance` removes the solver's round-off before returning.

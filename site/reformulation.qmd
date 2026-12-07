@@ -1,0 +1,370 @@
+---
+title: "The min–min reformulation"
+subtitle: "From a minimax problem to a single convex program"
+---
+
+The distributionally robust risk parity (DRRP) problem of @costa2022drrp is a minimax
+problem. The original paper solves it with an iterative first-order method (SCP–PGA). This
+page shows that the inner maximization can be dualized, which turns the minimax problem
+into a single **min–min convex program** that a conic solver handles in one call. The
+derivation follows the dualization in Appendices B–D of @costa2023e2e. For the Hellinger
+distance we write out the conic program in full; the other four divergences are in the
+[appendix](#appendix-the-other-divergences).
+
+## The DRRP problem
+
+**Data.** We have $T$ historical return scenarios $r_1,\dots,r_T\in\mathbb{R}^n$ for $n$
+assets. The nominal distribution puts equal weight on every scenario, $q_t = 1/T$. For any
+probability vector $p\in\Delta_T=\{p\ge 0:\mathbf{1}^\top p = 1\}$, the reweighted mean and
+covariance are
+$$
+\mu(p) = \sum_{t=1}^{T} p_t\, r_t,
+\qquad
+\Sigma(p) = \sum_{t=1}^{T} p_t\,\big(r_t-\mu(p)\big)\big(r_t-\mu(p)\big)^\top .
+$$
+
+**Nominal risk parity.** Following @bai2016, the risk parity portfolio solves the convex
+log-barrier problem
+$$
+\min_{y>0}\ \tfrac12\, y^\top\Sigma\, y \;-\; \kappa\sum_{i=1}^n \ln y_i ,
+$$ {#eq-rp}
+whose optimality condition $y_i\,[\Sigma y]_i = \kappa$ for all $i$ says that every asset
+contributes the same amount of risk. The portfolio weights are $x = y/\mathbf{1}^\top y$,
+and they do not depend on $\kappa>0$.
+
+**Ambiguity set.** Instead of trusting $q$, DRRP lets an adversary reweight the scenarios
+within a statistical distance $d$ of $q$:
+$$
+\mathcal{U} = \big\{p\in\Delta_T \,:\, D(p,q)\le d\big\}.
+$$
+All five distances used here are $\varphi$-divergences,
+$D(p,q)=\sum_t q_t\,\varphi(p_t/q_t)$ for a convex function $\varphi$ with $\varphi(1)=0$:
+
+| Divergence | $D(p,q)$ | $\varphi(u)$ |
+|---|---|---|
+| Kullback–Leibler (KL) | $\sum_t p_t\ln(p_t/q_t)$ | $u\ln u$ |
+| Symmetric KL (SKL) | $\tfrac12\sum_t (p_t-q_t)\ln(p_t/q_t)$ | $\tfrac12(u-1)\ln u$ |
+| Jensen–Shannon (JS) | $\tfrac12 D_{KL}(p,m)+\tfrac12 D_{KL}(q,m)$, $m=\tfrac{p+q}{2}$ | $\tfrac12\big[u\ln u-(1+u)\ln\tfrac{1+u}{2}\big]$ |
+| Hellinger (H), squared | $\tfrac12\sum_t\big(\sqrt{p_t}-\sqrt{q_t}\big)^2$ | $\tfrac12(\sqrt u-1)^2$ |
+| Total variation (TV) | $\tfrac12\sum_t\lvert p_t-q_t\rvert$ | $\tfrac12\lvert u-1\rvert$ |
+
+**DRRP.** The robust portfolio solves risk parity against the worst-case reweighting:
+$$
+\min_{y>0}\ \max_{p\in\mathcal{U}}\ \tfrac12\, y^\top\Sigma(p)\,y \;-\; \kappa\sum_{i=1}^n \ln y_i .
+$$ {#eq-drrp}
+The objective is convex in $y$ and concave in $p$ (the variance $y^\top\Sigma(p)y$ is
+linear minus convex in $p$). @costa2022drrp solve @eq-drrp by alternating a risk parity
+solve in $y$ with a projected gradient step in $p$ (SCP–PGA). Each iteration needs a convex
+solve and a projection onto $\mathcal{U}$, and the stopping rule does not certify that a
+saddle point was reached. The reformulation below removes the inner maximization altogether.
+
+## Step 1: make the objective linear in $p$
+
+The variance is quadratic in $p$, because $\mu(p)$ depends on $p$. Following
+@gotoh2018, it can be written as a minimization in which $p$ enters linearly:
+$$
+y^\top\Sigma(p)\,y
+\;=\; \sum_{t=1}^T p_t\big(r_t^\top y-\mu(p)^\top y\big)^2
+\;=\; \min_{c\in\mathbb{R}}\ \sum_{t=1}^T p_t\,\big(r_t^\top y - c\big)^2 ,
+$$
+since the weighted sum of squares is minimized at the weighted mean $c=\mu(p)^\top y$.
+Writing $\ell_t(y,c) = (r_t^\top y-c)^2$, @eq-drrp becomes
+$$
+\min_{y>0}\ \max_{p\in\mathcal{U}}\ \min_{c\in\mathbb{R}}\ \tfrac12\sum_{t=1}^T p_t\,\ell_t(y,c)\;-\;\kappa\sum_i\ln y_i .
+$$
+
+## Step 2: exchange $\max_p$ and $\min_c$
+
+For fixed $y$, the function $\sum_t p_t\,\ell_t(y,c)$ is convex in $c$ and linear in $p$,
+and $\mathcal{U}$ is convex and compact. Sion's minimax theorem [@sion1958] therefore lets
+us swap the two operators, and $\min_y$ and $\min_c$ merge:
+$$
+\min_{y>0,\ c\in\mathbb{R}}\ \Big[\max_{p\in\mathcal{U}}\ \tfrac12\sum_{t=1}^T p_t\,\ell_t(y,c)\Big]\;-\;\kappa\sum_i\ln y_i .
+$$ {#eq-swapped}
+The inner problem is now a **linear** program in $p$ over a $\varphi$-divergence ball,
+which is exactly the setting of @bental2013.
+
+## Step 3: dualize the inner maximization
+
+Fix $\ell\in\mathbb{R}^T$ and consider $\max_{p\in\mathcal{U}}\sum_t p_t\ell_t$. Attach a
+multiplier $\lambda\ge 0$ to $D(p,q)\le d$ and $\xi\in\mathbb{R}$ to $\mathbf{1}^\top p=1$.
+The Lagrangian dual function separates across scenarios:
+$$
+\begin{aligned}
+\max_{p\ge 0}\ \Big\{\sum_t p_t\ell_t-\lambda\Big(\sum_t q_t\varphi\big(\tfrac{p_t}{q_t}\big)-d\Big)-\xi\Big(\sum_t p_t-1\Big)\Big\}
+&= \xi+\lambda d+\sum_t q_t \max_{u\ge 0}\big\{u(\ell_t-\xi)-\lambda\varphi(u)\big\}\\
+&= \xi+\lambda d+\sum_t q_t\,\lambda\,\varphi^*\!\Big(\frac{\ell_t-\xi}{\lambda}\Big),
+\end{aligned}
+$$
+where $u=p_t/q_t$ and $\varphi^*(s)=\sup_{u\ge 0}\{su-\varphi(u)\}$ is the convex conjugate
+of $\varphi$ (for $\lambda=0$ the term is read as its limit as $\lambda\downarrow 0$). Since $q$
+lies in the interior of the simplex and $d>0$, Slater's condition holds and there is no
+duality gap [@bental2013]:
+$$
+\max_{p\in\mathcal{U}}\ \sum_{t=1}^T p_t\,\ell_t
+\;=\;
+\min_{\lambda\ge 0,\ \xi\in\mathbb{R}}\ \xi+\lambda d+\frac{1}{T}\sum_{t=1}^T \lambda\,\varphi^*\!\Big(\frac{\ell_t-\xi}{\lambda}\Big).
+$$ {#eq-dual}
+
+## Step 4: the min–min program
+
+Substituting @eq-dual into @eq-swapped gives a single minimization over
+$(y,c,\lambda,\xi)$:
+$$
+\min_{\substack{y>0,\ c,\ \xi\in\mathbb{R}\\ \lambda\ge 0,\ \ell\in\mathbb{R}^T}}\
+\tfrac12\Big[\xi+\lambda d+\frac1T\sum_{t=1}^T \lambda\,\varphi^*\!\Big(\frac{\ell_t-\xi}{\lambda}\Big)\Big]
+\;-\;\kappa\sum_{i=1}^n\ln y_i
+\qquad\text{s.t.}\quad \big(r_t^\top y-c\big)^2\le \ell_t,\ \ t=1,\dots,T .
+$$ {#eq-minmin}
+
+This program is **jointly convex**. The perspective $\lambda\varphi^*(s/\lambda)$ of a convex
+function is jointly convex in $(s,\lambda)$, and it is nondecreasing in $s$ because
+$\varphi^*$ is nondecreasing (it is a supremum over $u\ge 0$). That monotonicity is what
+allows the epigraph variables $\ell_t$: at the optimum each constraint is tight. The
+quadratic constraints are second-order cones and the log-barrier is exponential-cone
+representable, so @eq-minmin is a conic program as soon as the perspective of $\varphi^*$
+is. The next section works this out for the Hellinger distance.
+
+## Example: the Hellinger distance as a conic program
+
+**Conjugate.** For $\varphi(u)=\tfrac12(\sqrt u-1)^2$, substitute $v=\sqrt u\ge 0$:
+$$
+\varphi^*(s)=\sup_{v\ge 0}\ \big(s-\tfrac12\big)v^2+v-\tfrac12
+= \frac{s}{1-2s}\qquad\text{for } s<\tfrac12 ,
+$$
+attained at $v=1/(1-2s)$, and $+\infty$ for $s\ge\tfrac12$.
+
+**Perspective.** With $s_t=\ell_t-\xi$ and the change of variable $\lambda=2\eta$,
+$$
+\lambda\,\varphi^*\!\Big(\frac{s_t}{\lambda}\Big)=\frac{\lambda s_t}{\lambda-2s_t}
+=\frac{\eta s_t}{\eta-s_t}
+=\frac{\eta^2}{\eta-s_t}-\eta ,
+\qquad \eta>s_t .
+$$
+So the dual @eq-dual of the worst-case expectation becomes
+$$
+\max_{p\in\mathcal{U}}\ \sum_t p_t\ell_t
+=\min_{\eta\ge 0,\ \xi}\ \xi+(2d-1)\,\eta+\frac1T\sum_{t=1}^T\frac{\eta^2}{\eta+\xi-\ell_t}.
+$$
+
+**Cones.** Each fraction is a hyperbolic constraint: introduce $\tau_t\le \eta+\xi-\ell_t$
+and $\beta_t\ge\eta^2/\tau_t$. The latter is a rotated second-order cone,
+$$
+\beta_t\,\tau_t\ge\eta^2,\ \ \beta_t,\tau_t\ge 0
+\quad\Longleftrightarrow\quad
+\left\lVert\begin{pmatrix}2\eta\\ \beta_t-\tau_t\end{pmatrix}\right\rVert_2\le\beta_t+\tau_t .
+$$
+
+**The Hellinger DRRP program.**
+$$
+\begin{aligned}
+\min_{y,\,c,\,\xi,\,\eta,\,\ell,\,\beta,\,\tau}\quad
+& \tfrac12\Big[\xi+(2d-1)\,\eta+\frac1T\sum_{t=1}^T\beta_t\Big]\;-\;\kappa\sum_{i=1}^n\ln y_i\\
+\text{s.t.}\quad
+& \big(r_t^\top y-c\big)^2\le\ell_t, && t=1,\dots,T,\\
+& \ell_t+\tau_t\le\xi+\eta, && t=1,\dots,T,\\
+& \left\lVert\big(2\eta,\ \beta_t-\tau_t\big)\right\rVert_2\le\beta_t+\tau_t, && t=1,\dots,T,\\
+& \eta\ge 0,\quad \beta,\tau\ge 0,\quad y>0 .
+\end{aligned}
+$$ {#eq-hellinger}
+It has $2T$ second-order cones (the squared residuals and the hyperbolic constraints), $n$
+exponential cones (the log-barrier) and $T$ linear inequalities, so its size grows linearly
+in the number of scenarios. The portfolio is $x^*=y^*/\mathbf{1}^\top y^*$.
+
+In CVXPY:
+
+```python
+import cvxpy as cp
+import numpy as np
+
+def hellinger_drrp(R: np.ndarray, d: float, kappa: float = 1.0) -> np.ndarray:
+    """DRRP weights for the Hellinger ambiguity set; R is the T x n scenario matrix."""
+    T, n = R.shape
+    y, c, xi = cp.Variable(n), cp.Variable(), cp.Variable()
+    eta = cp.Variable(nonneg=True)
+    ell, beta, tau = cp.Variable(T), cp.Variable(T, nonneg=True), cp.Variable(T, nonneg=True)
+    constraints = [
+        cp.square(R @ y - c) <= ell,
+        ell + tau <= xi + eta,
+        cp.SOC(beta + tau, cp.vstack([2 * eta * np.ones(T), beta - tau]), axis=0),
+    ]
+    objective = 0.5 * (xi + (2 * d - 1) * eta + cp.sum(beta) / T) - kappa * cp.sum(cp.log(y))
+    cp.Problem(cp.Minimize(objective), constraints).solve(solver=cp.CLARABEL)
+    return y.value / y.value.sum()
+```
+
+## Recovering the worst-case distribution
+
+The worst-case distribution comes out of the same solve. The objective of @eq-minmin is
+$\tfrac12\max_{p}\sum_t p_t\ell_t$ in dual form, so its sensitivity to $\ell_t$ is
+$\tfrac12 p^*_t$. By the KKT conditions, the multiplier $\mu_t$ of the constraint
+$(r_t^\top y-c)^2\le\ell_t$ equals that sensitivity, which gives
+$$
+p^*_t = 2\,\mu_t ,\qquad t=1,\dots,T .
+$$
+The DRRP portfolio is the risk parity portfolio of the worst-case covariance
+$\Sigma(p^*)$, which is the "risk parity under the worst-case variance" interpretation of
+@costa2022drrp. The package uses this to finish each solve with a Newton-polished risk
+parity step on $\Sigma(p^*)$, so the reported risk contributions are equal to machine
+precision rather than to the solver's tolerance.
+
+## In the package
+
+`DualDRRP` builds and solves @eq-minmin for any of the five divergences:
+
+```python
+from drrp import DivergenceType
+from drrp.algorithms.dual import DualDRRP
+
+model = DualDRRP(divergence=DivergenceType.HELLINGER, omega=0.3)   # robustness 0.3
+solution = model.solve(problem)               # one conic solve + risk parity polish
+solution.weights                              # x*
+```
+
+The radius is set from a degree of robustness $\omega\in[0,1]$ as in @costa2022drrp:
+$d=\omega^2 B(T)$ for KL, SKL, JS and Hellinger, and $d=\omega B(T)$ for TV, where $B(T)$
+is the distance between $q$ and a distribution concentrated on a single scenario.
+
+## Appendix: the other divergences {#appendix-the-other-divergences}
+
+Each divergence changes only the perspective term $\lambda\varphi^*(s_t/\lambda)$ in
+@eq-minmin, with $s_t=\ell_t-\xi$. For each one we follow the same recipe as for Hellinger:
+
+1. compute the conjugate $\varphi^*(s)=\sup_{u\ge 0}\{su-\varphi(u)\}$, usually from the
+   first-order condition $\varphi'(u)=s$;
+2. form the perspective $\lambda\varphi^*(s/\lambda)$;
+3. introduce an epigraph variable for each scenario and write the epigraph as linear or
+   conic constraints.
+
+The result replaces the dual @eq-dual, i.e. the bracket in @eq-minmin. We use the
+exponential cone
+$$
+K_{\exp}=\operatorname{cl}\big\{(a,b,z)\in\mathbb{R}^3:\ b>0,\ b\,e^{a/b}\le z\big\},
+$$
+so $(a,b,z)\in K_{\exp}$ with $b>0$ means $z\ge b\,e^{a/b}$.
+
+### Total variation
+
+**Conjugate.** $\varphi(u)=\tfrac12\lvert u-1\rvert$ is piecewise linear, so
+$su-\varphi(u)$ is linear on each piece:
+$$
+su-\varphi(u)=
+\begin{cases}
+\big(s+\tfrac12\big)u-\tfrac12, & 0\le u\le 1,\\[2pt]
+\big(s-\tfrac12\big)u+\tfrac12, & u\ge 1 .
+\end{cases}
+$$
+If $s>\tfrac12$ the second piece grows without bound, so $\varphi^*(s)=+\infty$. If
+$s\le\tfrac12$ the second piece is maximized at $u=1$ (value $s$), and the first piece at
+$u=1$ (value $s$) when $s\ge-\tfrac12$ or at $u=0$ (value $-\tfrac12$) otherwise. Hence
+$$
+\varphi^*(s)=\max\big\{s,\,-\tfrac12\big\}\quad\text{for } s\le\tfrac12 .
+$$
+
+**Perspective.** $\lambda\varphi^*(s/\lambda)=\max\{s,\,-\lambda/2\}$ on the domain
+$s\le\lambda/2$. As for Hellinger, set $\lambda=2\eta$: the term is $\max\{s_t,-\eta\}$ with
+$s_t\le\eta$, and $\lambda d=2d\eta$.
+
+**Reformulation.** An epigraph variable $\beta_t\ge\max\{s_t,-\eta\}$ is two linear
+inequalities, so the dual is a linear program in $(\eta,\xi,\beta)$:
+$$
+\max_{p\in\mathcal{U}}\sum_t p_t\ell_t=\min_{\eta\ge0,\ \xi,\ \beta}\ \xi+2d\,\eta+\frac1T\sum_t\beta_t
+\quad\text{s.t.}\quad \beta_t\ge \ell_t-\xi,\ \ \beta_t\ge-\eta,\ \ \ell_t-\xi\le\eta .
+$$
+The only cones in the TV version of @eq-minmin are the squared residuals and the
+log-barrier.
+
+### Kullback–Leibler
+
+**Conjugate.** For $\varphi(u)=u\ln u$, the function $su-u\ln u$ is concave with
+$\tfrac{d}{du}=s-\ln u-1$, which vanishes at $u=e^{s-1}$. Substituting,
+$$
+\varphi^*(s)=s\,e^{s-1}-e^{s-1}(s-1)=e^{s-1},\qquad s\in\mathbb{R}.
+$$
+
+**Perspective.** $\lambda\varphi^*(s/\lambda)=\lambda\,e^{s/\lambda-1}=\lambda\exp\!\big(\tfrac{s-\lambda}{\lambda}\big)$.
+
+**Reformulation.** The epigraph $w_t\ge\lambda\exp\big((s_t-\lambda)/\lambda\big)$ is one
+exponential cone, $(s_t-\lambda,\ \lambda,\ w_t)\in K_{\exp}$:
+$$
+\max_{p\in\mathcal{U}}\sum_t p_t\ell_t=\min_{\lambda\ge0,\ \xi,\ w}\ \xi+d\lambda+\frac1T\sum_t w_t
+\quad\text{s.t.}\quad (\ell_t-\xi-\lambda,\ \lambda,\ w_t)\in K_{\exp} .
+$$
+
+### Jensen–Shannon
+
+**Conjugate.** For $\varphi(u)=\tfrac12\big[u\ln u-(1+u)\ln\tfrac{1+u}{2}\big]$,
+$$
+\varphi'(u)=\tfrac12\ln\frac{2u}{1+u},
+$$
+which increases from $-\infty$ (as $u\to0$) to $\tfrac12\ln 2$ (as $u\to\infty$). For
+$s<\tfrac12\ln2$, the condition $\varphi'(u)=s$ gives $u=\dfrac{e^{2s}}{2-e^{2s}}$. Writing
+$a=e^{2s}$, we have $\ln u=2s-\ln(2-a)$ and $\ln\tfrac{1+u}{2}=-\ln(2-a)$, so
+$\varphi(u)=su+\tfrac12\ln(2-a)$ and
+$$
+\varphi^*(s)=su-\varphi(u)=-\tfrac12\ln\!\big(2-e^{2s}\big),\qquad s<\tfrac12\ln 2 ,
+$$
+while $\varphi^*(s)=+\infty$ for $s\ge\tfrac12\ln2$, because $\varphi(u)$ grows only like
+$\tfrac12 u\ln 2$.
+
+**Perspective.** $\lambda\varphi^*(s/\lambda)=-\tfrac{\lambda}{2}\ln\!\big(2-e^{2s/\lambda}\big)$.
+
+**Reformulation.** Take an epigraph variable $w_t$ and unwind the logarithm:
+$$
+w_t\ge-\tfrac{\lambda}{2}\ln\!\big(2-e^{2s_t/\lambda}\big)
+\iff e^{-2w_t/\lambda}\le 2-e^{2s_t/\lambda}
+\iff \lambda e^{2s_t/\lambda}+\lambda e^{-2w_t/\lambda}\le 2\lambda .
+$$
+Each exponential term gets its own variable and cone, $a_t\ge\lambda e^{2s_t/\lambda}$ and
+$b_t\ge\lambda e^{-2w_t/\lambda}$, which also enforces the domain condition automatically:
+$$
+\max_{p\in\mathcal{U}}\sum_t p_t\ell_t=\min_{\lambda\ge0,\ \xi,\ w,\ a,\ b}\ \xi+d\lambda+\frac1T\sum_t w_t
+\quad\text{s.t.}\quad
+\begin{cases}
+\big(2(\ell_t-\xi),\ \lambda,\ a_t\big)\in K_{\exp},\\
+\big(-2w_t,\ \lambda,\ b_t\big)\in K_{\exp},\\
+a_t+b_t\le 2\lambda .
+\end{cases}
+$$
+
+### Symmetric Kullback–Leibler
+
+**Conjugate.** $\varphi(u)=\tfrac12(u-1)\ln u$ has no closed-form conjugate, but it splits
+into two functions that do:
+$$
+\varphi(u)=\underbrace{\tfrac12u\ln u}_{\varphi_1(u)}\ \underbrace{-\ \tfrac12\ln u}_{\varphi_2(u)} .
+$$
+
+- $\varphi_1$: the condition $s-\tfrac12(\ln u+1)=0$ gives $u=e^{2s-1}$, so
+  $\varphi_1^*(s)=\tfrac12e^{2s-1}$.
+- $\varphi_2$: $su+\tfrac12\ln u$ is unbounded for $s\ge0$; for $s<0$ the condition
+  $s+\tfrac{1}{2u}=0$ gives $u=-\tfrac{1}{2s}$, so
+  $\varphi_2^*(s)=-\tfrac12-\tfrac12\ln(-2s)$.
+
+The conjugate of a sum of convex functions is the infimal convolution of their conjugates:
+$$
+\varphi^*(s)=\min_{v<0}\ \varphi_1^*(s-v)+\varphi_2^*(v)
+=\min_{v<0}\ \tfrac12e^{2(s-v)-1}-\tfrac12-\tfrac12\ln(-2v).
+$$
+
+**Perspective.** The perspective of an infimal convolution is the infimal convolution of
+the perspectives (rescale $v\mapsto v/\lambda$):
+$$
+\lambda\varphi^*(s/\lambda)=\min_{v<0}\ \tfrac{\lambda}{2}\,e^{2(s-v)/\lambda-1}
+\;-\;\tfrac{\lambda}{2}\;+\;\tfrac{\lambda}{2}\ln\frac{\lambda}{-2v}.
+$$
+
+**Reformulation.** Because @eq-minmin is a minimization, the inner $\min_v$ merges with
+the outer one: each scenario gets its own $v_t$. The exponential term takes an epigraph
+variable, $a_t\ge\lambda\exp\big((2(s_t-v_t)-\lambda)/\lambda\big)$, and the last term is a
+relative entropy, $\lambda\ln(\lambda/z)$ with $z=-2v_t$, which is jointly convex and
+exponential-cone representable ($r\ge x\ln(x/y)\iff(-r,x,y)\in K_{\exp}$):
+$$
+\max_{p\in\mathcal{U}}\sum_t p_t\ell_t=\min_{\lambda\ge0,\ \xi,\ a,\ v<0}\ \xi+d\lambda+\frac1T\sum_t\Big[\tfrac12a_t-\tfrac12\lambda+\tfrac12\lambda\ln\frac{\lambda}{-2v_t}\Big]
+\quad\text{s.t.}\quad \big(2(\ell_t-\xi-v_t)-\lambda,\ \lambda,\ a_t\big)\in K_{\exp} .
+$$
+
+## References
+
+::: {#refs}
+:::

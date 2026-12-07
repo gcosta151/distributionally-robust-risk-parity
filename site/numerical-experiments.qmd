@@ -1,0 +1,100 @@
+---
+title: "Numerical experiments"
+subtitle: "Accuracy, speed and a walk-forward backtest"
+---
+
+The min–min program and the ported algorithms of @costa2022drrp solve the same problem, so
+they are compared on two questions: how close each result is to the true saddle point, and
+how long it takes. A walk-forward backtest then shows what the robust portfolios look like
+in practice.
+
+## How accuracy is measured
+
+For any candidate worst-case distribution $p$, let $y(p)$ be the risk parity solution
+under $\Sigma(p)$ and $\phi(p)=f\big(y(p),p\big)$ the minimax objective at that point. The
+**saddle-point gap**
+$$
+\operatorname{gap}(p)=\max_{p'\in\mathcal{U}} f\big(y(p),p'\big)-\phi(p)\;\ge\;0
+$$
+is zero exactly at the saddle point, and it can be computed for any algorithm with two
+convex solves. The tables report it relative to $\max\{1,\lvert\phi(p)\rvert\}$. A gap of
+0 means it fell below numerical precision.
+
+## Accuracy on real data
+
+**Setup.** The 30 Fama–French industry portfolios (value-weighted, weekly). Every
+semiannual rebalance from January 2000 uses the previous 104 weeks of excess returns, which
+gives 54 windows. Each window is solved for the Jensen–Shannon, Hellinger and total
+variation sets at $\omega=0.3$: 162 problems per method. "Julia settings" are the step
+sizes and tolerances of the original code; "paper settings" are those reported in the paper.
+
+{{< include assets/benchmarks/accuracy.md >}}
+
+- **The min–min program and SCP–PGA both reach the saddle point** to within about
+  $10^{-5}$ in every window, and their portfolios agree to within 0.02 percentage points.
+  The min–min program is about five times faster and needs no step sizes or stopping rule.
+- **PGDA does not converge reliably.** In 11% of the problems it stopped with a gap above
+  $10^{-4}$ (up to 0.06), and its weights differed from the saddle-point portfolio by up to
+  5 percentage points. Its stopping rule, based on the change in the iterates, does not
+  certify optimality.
+
+## Speed as the problem grows
+
+**Setup.** Synthetic factor-model returns generated as in the original experiments, for
+two larger sizes, three random seeds each, and the same three divergences at $\omega=0.3$.
+The first row repeats the FF30 results above.
+
+{{< include assets/benchmarks/speed.md >}}
+
+![](assets/benchmarks/speed.png){fig-alt="Median solve time per portfolio against problem size, on a log scale. The min-min program is four to six times faster than SCP-PGA at every size, from 0.017 versus 0.089 seconds at FF30 size to 2.1 versus 11.8 seconds at 200 assets and 400 scenarios."}
+
+The min–min program is four to six times faster at every size, and both methods certify
+their solutions to a relative gap of about $10^{-5}$. The min–min program's accuracy is set
+by the conic solver's tolerance, which can be tightened if needed; SCP–PGA's is set by its
+stopping tolerance and iteration limit.
+
+## Walk-forward backtest
+
+**Setup.** Same data, from
+
+{{< include assets/benchmarks/backtest_period.md >}}
+
+with a 104-week estimation window, semiannual rebalancing in January and July, weights
+drifting between rebalances, and no transaction costs. DRRP portfolios use $\omega=0.3$.
+Returns are in excess of the risk-free rate; turnover is the sum of absolute weight
+changes per rebalance; ex-post CV is the coefficient of variation of the realized risk
+contributions over the following year (lower means risk was spread more evenly).
+
+{{< include assets/benchmarks/backtest.md >}}
+
+![](assets/benchmarks/relative_wealth.png){fig-alt="Wealth of the five min-min DRRP portfolios relative to nominal risk parity from 2000 to 2026. All five stay above nominal risk parity for most of the period, ending between 1.6 and 4.4 percent ahead."}
+
+- **Same portfolios, less work.** The min–min and SCP–PGA portfolios produce the same
+  backtest to the third decimal for every divergence, at about a quarter of the solve time.
+- **Robust versus nominal.** All DRRP portfolios ended ahead of nominal risk parity
+  (between 1.6% and 4.4% more terminal wealth) with slightly higher volatility, so the
+  Sharpe ratios are close (0.509 to 0.515 against 0.510). They trade more, and their
+  realized risk contributions were less even than those of nominal risk parity.
+
+## Reproducing these results
+
+```bash
+python run_study.py studies/ff30_drrp.py                       # backtests (cached)
+python experiments/e2_site_benchmarks.py accuracy --budget 600
+python experiments/e2_site_benchmarks.py scale --budget 600
+python experiments/e2_site_benchmarks.py report               # tables and figures
+```
+
+Both benchmark sections save their progress and can be resumed. Timings are wall-clock
+and depend on the machine; the ratios are more informative than the
+absolute numbers.
+
+::: {.callout-note appearance="simple"}
+## Environment
+{{< include assets/benchmarks/environment.md >}}
+:::
+
+## References
+
+::: {#refs}
+:::

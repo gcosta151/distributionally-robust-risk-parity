@@ -1,0 +1,1 @@
+Python 3.13.18, numpy 2.5.5, pandas 3.1.2, scipy 1.18.1, cvxpy 1.9.4, clarabel 0.11.1; generated 2026-12-07.

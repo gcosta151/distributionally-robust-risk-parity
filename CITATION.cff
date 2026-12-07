@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "drrp: distributionally robust risk parity in Python"
+type: software
+authors:
+  - family-names: Costa
+    given-names: Giorgio
+license: MIT
+repository-code: "https://github.com/gcosta151/distributionally-robust-risk-parity"
+url: "https://gcosta151.github.io/distributionally-robust-risk-parity/"
+keywords:
+  - risk parity
+  - portfolio optimization
+  - distributionally robust optimization
+  - conic optimization
+preferred-citation:
+  type: article
+  authors:
+    - family-names: Costa
+      given-names: Giorgio
+    - family-names: Kwon
+      given-names: Roy H.
+  title: "Data-driven distributionally robust risk parity portfolio optimization"
+  journal: "Optimization Methods and Software"
+  volume: 37
+  issue: 5
+  start: 1876
+  end: 1911
+  year: 2022
+  doi: "10.1080/10556788.2021.2022143"

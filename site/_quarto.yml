@@ -1,0 +1,33 @@
+project:
+  type: website
+  output-dir: _site          # build output (git-ignored); GitHub Pages serves this
+
+execute:
+  freeze: auto               # executed cells re-run only when their page changes;
+                             # results are stored in _freeze/ so the online build never runs backtests
+
+website:
+  title: "Data-Driven Distributionally Robust Risk Parity"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: getting-started.qmd
+        text: Getting started
+      - href: reformulation.qmd
+        text: The min–min reformulation
+      - href: numerical-experiments.qmd
+        text: Numerical experiments
+  page-footer:
+    center: "Giorgio Costa · Costa & Kwon (2022), *Optimization Methods & Software*, doi:10.1080/10556788.2021.2022143"
+
+bibliography: references.bib
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    number-sections: false
+    code-copy: true
+    code-overflow: wrap
+    html-math-method: mathjax

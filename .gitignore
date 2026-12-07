@@ -1,0 +1,33 @@
+# --- Data and outputs: regenerable, never committed -------------------------
+/data/
+/results/
+
+# --- Python -----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+build/
+dist/
+
+# --- Notebooks --------------------------------------------------------------
+.ipynb_checkpoints/
+
+# --- OS / editors -----------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+
+# --- Secrets ----------------------------------------------------------------
+.env
+*.env
+
+# --- Quarto site build outputs (the _freeze/ folder IS committed) ----------------
+/site/_site/
+/site/.quarto/
